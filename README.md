@@ -1,9 +1,9 @@
-# hw-03 — raw HTTP/HTTPS server
+## hw-03 — raw HTTP/HTTPS server
 
 HTTP/1.1 server built on raw TCP sockets, without the `http` and `https` modules.
 The request line and headers are parsed manually, the response is built as plain text.
 
-## How to run
+### How to run
 
 HTTP server (port 3000):
 
