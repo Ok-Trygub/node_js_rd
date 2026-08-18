@@ -3,7 +3,6 @@ services:
     build:
       context: .
       target: runner
-    image: my-image:prod
     container_name: my-api-container
     ports:
       - "3000:3000"
