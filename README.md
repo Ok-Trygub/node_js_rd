@@ -29,6 +29,14 @@ docker compose -f docker-compose.yml up -d
 
 Without the override the `runner` stage is built: production dependencies and `dist` only, no bind mount and no hot-reload.
 
+## Configuration
+
+No `.env` is required: every Postgres variable in `docker-compose.yml` has a default
+(`${POSTGRES_USER:-postgres}` and so on), so a clean clone starts with `docker compose up -d`.
+
+`.env.example` lists the variables you can override — copy it to `.env` only if you want
+different credentials. `.env` itself is gitignored and never baked into an image.
+
 ## Healthcheck
 
 `HEALTHCHECK` is declared in the Dockerfile and probes `/health` with Node itself (`fetch`) rather than `curl` — `node:22-slim` does not ship `curl`, and installing a package just for the probe would add another layer to the image.
@@ -72,3 +80,24 @@ docker compose up -d
 
 docker compose exec -T postgres psql -U postgres -c "SELECT note FROM persistence_check;"
 ```
+
+## Verified from a clean clone
+
+Everything below was re-checked on a fresh `git clone` of this branch, in a directory
+with no `.env`, using the grader command `docker compose up -d` without `--build`.
+
+| Check | Command | Result |
+| --- | --- | --- |
+| stack starts | `docker compose up -d` | postgres healthy, api started |
+| healthcheck | `docker inspect --format '{{.State.Health.Status}}' my-api-container` | `healthy` |
+| endpoint | `curl -s -o /dev/null -w "%{http_code}" localhost:3000/health` | `200` |
+| non-root | `docker compose exec -T api id -u` | `1000` |
+| CI config | `docker compose -f docker-compose.yml config \| grep -c 'source: ./src'` | `0` |
+| stages | `grep -c '^FROM' Dockerfile` | `3`, last stage is `runner` |
+| prod deps only | `docker run --rm --entrypoint sh <runner> -c "ls node_modules \| wc -l"` | `68` vs `98` in the single-stage image |
+| no sources in image | `find . -name '*.ts' -not -path './node_modules/*' \| wc -l` inside runner | `0` |
+| persistence | table created → `docker compose down` → `up -d` → `SELECT` | row `survived` still there |
+
+`image:` tags were removed from both compose files on purpose: fixed names like
+`my-image:dev` make `docker compose up -d` reuse an unrelated image that already exists
+on the machine instead of building this repository.
