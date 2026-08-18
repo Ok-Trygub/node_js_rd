@@ -80,24 +80,3 @@ docker compose up -d
 
 docker compose exec -T postgres psql -U postgres -c "SELECT note FROM persistence_check;"
 ```
-
-## Verified from a clean clone
-
-Everything below was re-checked on a fresh `git clone` of this branch, in a directory
-with no `.env`, using the grader command `docker compose up -d` without `--build`.
-
-| Check | Command | Result |
-| --- | --- | --- |
-| stack starts | `docker compose up -d` | postgres healthy, api started |
-| healthcheck | `docker inspect --format '{{.State.Health.Status}}' my-api-container` | `healthy` |
-| endpoint | `curl -s -o /dev/null -w "%{http_code}" localhost:3000/health` | `200` |
-| non-root | `docker compose exec -T api id -u` | `1000` |
-| CI config | `docker compose -f docker-compose.yml config \| grep -c 'source: ./src'` | `0` |
-| stages | `grep -c '^FROM' Dockerfile` | `3`, last stage is `runner` |
-| prod deps only | `docker run --rm --entrypoint sh <runner> -c "ls node_modules \| wc -l"` | `68` vs `98` in the single-stage image |
-| no sources in image | `find . -name '*.ts' -not -path './node_modules/*' \| wc -l` inside runner | `0` |
-| persistence | table created → `docker compose down` → `up -d` → `SELECT` | row `survived` still there |
-
-`image:` tags were removed from both compose files on purpose: fixed names like
-`my-image:dev` make `docker compose up -d` reuse an unrelated image that already exists
-on the machine instead of building this repository.
